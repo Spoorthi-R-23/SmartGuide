@@ -40,12 +40,15 @@ const Header = () => {
   }, [])
 
   const handleNotificationClick = (notification) => {
+    // Mark as read first
     if (!notification.read) {
       dispatch(markAsRead(notification._id))
     }
+    
+    // Navigate if there's a link
     if (notification.link) {
-      navigate(notification.link)
       setShowNotifications(false)
+      navigate(notification.link)
     }
   }
 
@@ -118,7 +121,11 @@ const Header = () => {
                     notifications.map((notification) => (
                       <div
                         key={notification._id}
-                        onClick={() => handleNotificationClick(notification)}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          handleNotificationClick(notification)
+                        }}
                         className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer transition-colors ${
                           !notification.read ? 'bg-blue-50 dark:bg-blue-900/10' : ''
                         }`}
@@ -166,7 +173,11 @@ const Header = () => {
                 {notifications.length > 0 && unreadCount > 0 && (
                   <div className="p-3 border-t border-gray-200 dark:border-gray-700">
                     <button 
-                      onClick={handleMarkAllRead}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleMarkAllRead()
+                      }}
                       className="w-full text-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
                     >
                       Mark all as read

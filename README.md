@@ -376,7 +376,60 @@ npm run dev
 - **Backend API:** http://localhost:5000
 - **API Health Check:** http://localhost:5000/api/health
 
-## 📚 API Documentation
+## � Automatic Updates & Scheduling
+
+SmartGuide automatically updates data on a regular schedule:
+
+### Automated Schedules (Production)
+
+| Feature               | Schedule                | Retention  | Command to Trigger Manually |
+| --------------------- | ----------------------- | ---------- | --------------------------- |
+| **Tech News**         | Daily at 6:00 AM        | 7 days     | `npm run fetch-news-now`    |
+| **Job Listings**      | Daily at 7:00 AM        | 7 days     | `npm run fetch-real-jobs`   |
+| **Salary Trends**     | Weekly (Sunday 8:00 AM) | Indefinite | `npm run update-salary`     |
+| **Data Verification** | Daily at 9:00 AM        | -          | Automatic                   |
+
+### Manual Update Commands
+
+```bash
+cd backend
+
+# Update everything at once (News + Jobs + Salary)
+npm run update-all
+
+# Update individual components
+npm run fetch-news-now      # Fetch latest tech news
+npm run fetch-real-jobs      # Fetch real job listings from APIs
+npm run add-fresh-jobs       # Add sample developer jobs
+npm run update-salary        # Update salary trends
+
+# Check current data status
+npm run dev                  # Server logs show current data status
+```
+
+### Data Sources
+
+- **Tech News**: Dev.to, Hacker News, NewsAPI (FREE APIs)
+- **Job Listings**: Remotive API, Arbeitnow API (FREE APIs)
+- **Salary Data**: Historical trending algorithm with weekly growth
+
+### How It Works
+
+1. **News Updates**: Fetches latest tech articles daily, automatically deletes articles older than 7 days
+2. **Job Updates**: Fetches jobs from last 7 days, removes old listings automatically
+3. **Salary Trends**:
+   - Updates weekly with 0.5% growth + market variation
+   - Maintains 12 weeks of historical data for trending graphs
+   - Covers 10 categories × 6 experience levels = 60 records per week
+4. **Automatic Cleanup**: Old data is automatically removed to keep database lean
+
+### Testing Updates Immediately
+
+For development/testing, use the manual commands above. The scheduler runs in the background once the server starts.
+
+**📘 For detailed information on how updates work, troubleshooting, and monitoring**, see **[DATA_UPDATES.md](./DATA_UPDATES.md)**
+
+## � API Documentation
 
 ### Authentication Endpoints
 

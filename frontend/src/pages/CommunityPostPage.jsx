@@ -246,7 +246,7 @@ const CommunityPostPage = () => {
         {/* Responses List */}
         <div className="space-y-4">
           {currentPost.responses && currentPost.responses.length > 0 ? (
-            currentPost.responses
+            [...currentPost.responses]
               .sort((a, b) => {
                 // Accepted answers first
                 if (a.isAccepted && !b.isAccepted) return -1;

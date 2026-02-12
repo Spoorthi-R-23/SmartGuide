@@ -13,6 +13,10 @@
     "fetch-real-jobs": "node scripts/fetch-real-jobs.js",
     "add-fresh-jobs": "node scripts/add-fresh-jobs.js",
     "update-salary": "node scripts/update-salary-now.js",
+    "update-all": "node scripts/update-all-data.js",
+    "status": "node scripts/check-data-status.js",
+    "generate-current-week": "node scripts/generate-current-week-salary.js",
+    "regenerate-weeks": "node scripts/regenerate-salary-weeks.js",
     "test-all": "node scripts/test-all-features.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -26,7 +30,7 @@
   "author": "Your Name",
   "license": "MIT",
   "dependencies": {
-    "@google/generative-ai": "^0.2.1",
+    "@google/generative-ai": "^0.24.1",
     "axios": "^1.6.0",
     "bcryptjs": "^2.4.3",
     "cheerio": "^1.0.0-rc.12",

@@ -204,6 +204,55 @@ const ResumeBuilderPage = () => {
     }));
   };
 
+  const addProject = () => {
+    setFormData(prev => ({
+      ...prev,
+      projects: [...prev.projects, {
+        name: '',
+        description: '',
+        technologies: [],
+        url: '',
+        githubUrl: ''
+      }]
+    }));
+  };
+
+  const removeProject = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      projects: prev.projects.filter((_, i) => i !== index)
+    }));
+  };
+
+  const updateProject = (index, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      projects: prev.projects.map((proj, i) => 
+        i === index ? { ...proj, [field]: value } : proj
+      )
+    }));
+  };
+
+  const addProjectTech = (index, tech) => {
+    if (tech.trim()) {
+      setFormData(prev => ({
+        ...prev,
+        projects: prev.projects.map((proj, i) => 
+          i === index ? { ...proj, technologies: [...proj.technologies, tech.trim()] } : proj
+        )
+      }));
+    }
+  };
+
+  const removeProjectTech = (projectIndex, tech) => {
+    setFormData(prev => ({
+      ...prev,
+      projects: prev.projects.map((proj, i) => 
+        i === projectIndex ? { ...proj, technologies: proj.technologies.filter(t => t !== tech) } : proj
+      )
+    }));
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
@@ -300,17 +349,7 @@ const ResumeBuilderPage = () => {
           />
         </div>
         <div className="mt-4">
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Professional Summary</label>
-            <button
-              onClick={generateSummary}
-              disabled={generating}
-              className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 disabled:opacity-50"
-            >
-              <Sparkles className="w-4 h-4" />
-              {generating ? 'Generating...' : 'Generate with AI'}
-            </button>
-          </div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Professional Summary</label>
           <textarea
             placeholder="Write a brief professional summary..."
             value={formData.personalInfo.summary}
@@ -558,6 +597,103 @@ const ResumeBuilderPage = () => {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Projects */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 border border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Projects</h2>
+          <button
+            onClick={addProject}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 text-sm font-medium"
+          >
+            <Plus className="w-4 h-4" />
+            Add Project
+          </button>
+        </div>
+        {formData.projects.map((project, index) => (
+          <div key={index} className="mb-6 pb-6 border-b dark:border-gray-700 last:border-0">
+            <div className="flex justify-between items-start mb-4">
+              <h3 className="font-semibold text-gray-900 dark:text-white">Project #{index + 1}</h3>
+              <button
+                onClick={() => removeProject(index)}
+                className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <input
+                type="text"
+                placeholder="Project Name *"
+                value={project.name}
+                onChange={(e) => updateProject(index, 'name', e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <textarea
+                placeholder="Project Description *"
+                value={project.description}
+                onChange={(e) => updateProject(index, 'description', e.target.value)}
+                rows={3}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              
+              {/* Technologies */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Technologies Used</label>
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="text"
+                    placeholder="Add technology (e.g., React, Node.js)"
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addProjectTech(index, e.target.value);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <button
+                    onClick={(e) => {
+                      const input = e.target.parentElement.querySelector('input');
+                      addProjectTech(index, input.value);
+                      input.value = '';
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {project.technologies.map((tech, techIdx) => (
+                    <span key={techIdx} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-sm flex items-center gap-2">
+                      {tech}
+                      <button onClick={() => removeProjectTech(index, tech)}>×</button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <input
+                  type="url"
+                  placeholder="Live Demo URL (optional)"
+                  value={project.url}
+                  onChange={(e) => updateProject(index, 'url', e.target.value)}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <input
+                  type="url"
+                  placeholder="GitHub URL (optional)"
+                  value={project.githubUrl}
+                  onChange={(e) => updateProject(index, 'githubUrl', e.target.value)}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Save Button (Footer) */}

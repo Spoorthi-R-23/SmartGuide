@@ -15,6 +15,7 @@ import {
   CheckCircle,
   Linkedin,
 } from "lucide-react";
+import AvatarBadge from "../components/AvatarBadge.jsx";
 
 const NetworkingPage = () => {
   const [formData, setFormData] = useState({
@@ -237,9 +238,12 @@ const NetworkingPage = () => {
                     >
                       {/* Profile Header */}
                       <div className="flex items-start gap-3 mb-3">
-                        <div className="flex items-center justify-center w-12 h-12 bg-blue-600 text-white rounded-full font-bold text-lg flex-shrink-0">
-                          {profile.imageInitials}
-                        </div>
+                        <AvatarBadge
+                          name={profile.name}
+                          imageUrl={profile.profileImageUrl}
+                          initials={profile.imageInitials}
+                          size="md"
+                        />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <h4 className="font-bold text-gray-800 dark:text-white truncate">

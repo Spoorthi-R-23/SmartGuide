@@ -4,10 +4,16 @@
  */
 
 import dotenv from "dotenv";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
 import mongoose from "mongoose";
 import JobSalary from "../models/JobSalary.model.js";
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Load .env from backend root directory
+dotenv.config({ path: join(__dirname, "..", ".env") });
 
 // Connect to MongoDB
 await mongoose.connect(process.env.MONGODB_URI);

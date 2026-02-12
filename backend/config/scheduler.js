@@ -27,16 +27,16 @@ async function fetchAndSaveNews() {
   console.log("\n⏰ Running daily tech news fetch and cleanup...");
 
   try {
-    // Step 1: Delete articles older than 10 days
-    const tenDaysAgo = new Date();
-    tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+    // Step 1: Delete articles older than 7 days
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
     const deleteResult = await TechNews.deleteMany({
-      publishedAt: { $lt: tenDaysAgo },
+      publishedAt: { $lt: sevenDaysAgo },
     });
 
     console.log(
-      `🗑️  Deleted ${deleteResult.deletedCount} articles older than 10 days`
+      `🗑️  Deleted ${deleteResult.deletedCount} articles older than 7 days`
     );
 
     // Step 2: Fetch latest news from APIs
@@ -121,6 +121,204 @@ async function fetchAndSaveNews() {
   }
 })();
 
+// Check on startup if job listings need refreshing
+(async () => {
+  try {
+    const jobCount = await JobSalary.countDocuments();
+    const latestJob = await JobSalary.findOne().sort({ fetchedAt: -1 });
+
+    if (jobCount === 0) {
+      console.log(
+        "💼 No job listings in database. Initial fetch will run at next scheduled time (7 AM)."
+      );
+    } else {
+      const hoursSinceLatest = latestJob
+        ? (Date.now() - new Date(latestJob.fetchedAt).getTime()) /
+          (1000 * 60 * 60)
+        : 999;
+
+      if (hoursSinceLatest > 24) {
+        console.log(
+          `💼 Latest job is ${Math.floor(
+            hoursSinceLatest
+          )} hours old. Fresh jobs will be fetched at 7 AM.`
+        );
+      } else {
+        console.log(
+          `✅ Job listings are up to date (latest: ${Math.floor(
+            hoursSinceLatest
+          )} hours ago, total: ${jobCount})`
+        );
+      }
+
+      // Clean up old jobs (older than 7 days) on startup
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      const deleteResult = await JobSalary.deleteMany({
+        fetchedAt: { $lt: sevenDaysAgo },
+      });
+
+      if (deleteResult.deletedCount > 0) {
+        console.log(
+          `🗑️  Cleaned up ${deleteResult.deletedCount} job listings older than 7 days`
+        );
+      }
+    }
+  } catch (error) {
+    console.error("❌ Error checking job listings status:", error.message);
+  }
+})();
+
+// Check on startup if current week salary data exists
+(async () => {
+  try {
+    const SalaryHistory = (await import("../models/SalaryHistory.model.js"))
+      .default;
+
+    const getWeekNumber = (date) => {
+      const d = new Date(
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+      );
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+    };
+
+    const currentWeek = getWeekNumber(new Date());
+    const currentYear = new Date().getFullYear();
+
+    const existingData = await SalaryHistory.countDocuments({
+      weekNumber: currentWeek,
+      year: currentYear,
+    });
+
+    if (existingData === 0) {
+      console.log(
+        `📊 Current week (Week ${currentWeek}, ${currentYear}) data missing. Generating...`
+      );
+
+      const categories = [
+        "Web Development",
+        "Mobile Development",
+        "DevOps",
+        "Data Science",
+        "Machine Learning",
+        "Cloud Computing",
+        "Cybersecurity",
+        "Backend Development",
+        "Frontend Development",
+        "Full Stack Development",
+      ];
+
+      const experienceLevels = [
+        "Entry",
+        "Junior",
+        "Mid",
+        "Senior",
+        "Lead",
+        "Principal",
+      ];
+
+      let totalRecordsCreated = 0;
+
+      for (const category of categories) {
+        for (const level of experienceLevels) {
+          // Get previous week's salary to continue the trend
+          const previousWeek = await SalaryHistory.findOne({
+            category: category,
+            experienceLevel: level,
+            weekNumber: currentWeek - 1,
+            year: currentYear,
+          }).sort({ recordDate: -1 });
+
+          let avgSalary;
+
+          if (previousWeek) {
+            // Continue trend from previous week
+            const growthFactor = 1.005; // 0.5% weekly growth
+            const weeklyVariation = 1 + (Math.random() - 0.5) * 0.08; // ±4%
+            const volatility =
+              Math.random() > 0.85 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+
+            avgSalary = Math.round(
+              previousWeek.salaryData.average *
+                growthFactor *
+                weeklyVariation *
+                volatility
+            );
+          } else {
+            // First time for this category/level - use base values
+            const baseSalary = {
+              Entry: 60000,
+              Junior: 75000,
+              Mid: 100000,
+              Senior: 135000,
+              Lead: 165000,
+              Principal: 190000,
+            };
+
+            const categoryMultiplier = {
+              "Web Development": 1.0,
+              "Mobile Development": 1.05,
+              DevOps: 1.15,
+              "Data Science": 1.25,
+              "Machine Learning": 1.3,
+              "Cloud Computing": 1.2,
+              Cybersecurity: 1.18,
+              "Backend Development": 1.08,
+              "Frontend Development": 0.95,
+              "Full Stack Development": 1.1,
+            };
+
+            const base = baseSalary[level];
+            const multiplier = categoryMultiplier[category] || 1.0;
+            avgSalary = Math.round(base * multiplier);
+          }
+
+          const minSalary = Math.round(avgSalary * 0.75);
+          const maxSalary = Math.round(avgSalary * 1.4);
+
+          await SalaryHistory.create({
+            jobTitle: `${category} - ${level}`,
+            category: category,
+            experienceLevel: level,
+            salaryData: {
+              min: minSalary,
+              max: maxSalary,
+              average: avgSalary,
+              currency: "USD",
+            },
+            recordDate: new Date(),
+            weekNumber: currentWeek,
+            year: currentYear,
+            dataPoints: 1,
+          });
+
+          totalRecordsCreated++;
+        }
+      }
+
+      console.log(
+        `✅ Created ${totalRecordsCreated} salary records for Week ${currentWeek}, ${currentYear}`
+      );
+
+      await createNotificationForAllUsers({
+        type: "info",
+        title: "Salary Trends Updated",
+        message: `Week ${currentWeek}, ${currentYear} salary data is now available`,
+        link: "/job-market",
+      });
+    } else {
+      console.log(
+        `✅ Week ${currentWeek}, ${currentYear} already has ${existingData} salary records`
+      );
+    }
+  } catch (error) {
+    console.error("❌ Error checking salary data on startup:", error.message);
+  }
+})();
+
 // Schedule daily news fetch at 6 AM
 cron.schedule("0 6 * * *", fetchAndSaveNews);
 
@@ -128,12 +326,24 @@ cron.schedule("0 6 * * *", fetchAndSaveNews);
 cron.schedule("0 7 * * *", async () => {
   const today = new Date().toLocaleDateString();
   console.log(
-    `\n⏰ [CRON] Running daily REAL job listings fetch for ${today}...`
+    `\n⏰ [CRON] Running daily job listings fetch and cleanup for ${today}...`
   );
-  console.log("📅 Only fetching jobs posted TODAY (within last 24 hours)");
+  console.log("📅 Fetching jobs posted in the last 15 days");
 
   try {
-    // Fetch real jobs from free APIs
+    // Step 1: Delete jobs older than 15 days to reduce database load
+    const fifteenDaysAgo = new Date();
+    fifteenDaysAgo.setDate(fifteenDaysAgo.getDate() - 15);
+
+    const deleteResult = await JobSalary.deleteMany({
+      fetchedAt: { $lt: fifteenDaysAgo },
+    });
+
+    console.log(
+      `🗑️  Deleted ${deleteResult.deletedCount} job listings older than 15 days`
+    );
+
+    // Step 2: Fetch real jobs from free APIs
     const queries = [
       "javascript developer",
       "react developer",
@@ -274,31 +484,59 @@ cron.schedule("0 8 * * 0", async () => {
 
         if (exists) continue;
 
-        const baseSalary = {
-          Entry: 60000,
-          Junior: 75000,
-          Mid: 100000,
-          Senior: 135000,
-          Lead: 165000,
-          Principal: 190000,
-        };
+        // Get previous week's salary to continue the trend
+        const previousWeek = await SalaryHistory.findOne({
+          category: category,
+          experienceLevel: level,
+          weekNumber: currentWeek - 1,
+          year: currentYear,
+        }).sort({ recordDate: -1 });
 
-        const categoryMultiplier = {
-          "Web Development": 1.0,
-          "Mobile Development": 1.05,
-          DevOps: 1.15,
-          "Data Science": 1.25,
-          "Machine Learning": 1.3,
-          "Cloud Computing": 1.2,
-          Cybersecurity: 1.18,
-          "Backend Development": 1.08,
-          "Frontend Development": 0.95,
-          "Full Stack Development": 1.1,
-        };
+        let avgSalary;
 
-        const base = baseSalary[level];
-        const multiplier = categoryMultiplier[category] || 1.0;
-        const avgSalary = Math.round(base * multiplier);
+        if (previousWeek) {
+          // Continue trend from previous week
+          // Apply realistic changes: +0.5% growth trend + random variation (±2-4%)
+          const growthFactor = 1.005; // 0.5% weekly growth
+          const weeklyVariation = 1 + (Math.random() - 0.5) * 0.08; // ±4%
+          const volatility =
+            Math.random() > 0.85 ? 1 + (Math.random() - 0.5) * 0.1 : 1; // 15% chance of ±5% spike
+
+          avgSalary = Math.round(
+            previousWeek.salaryData.average *
+              growthFactor *
+              weeklyVariation *
+              volatility
+          );
+        } else {
+          // First time for this category/level - use base values
+          const baseSalary = {
+            Entry: 60000,
+            Junior: 75000,
+            Mid: 100000,
+            Senior: 135000,
+            Lead: 165000,
+            Principal: 190000,
+          };
+
+          const categoryMultiplier = {
+            "Web Development": 1.0,
+            "Mobile Development": 1.05,
+            DevOps: 1.15,
+            "Data Science": 1.25,
+            "Machine Learning": 1.3,
+            "Cloud Computing": 1.2,
+            Cybersecurity: 1.18,
+            "Backend Development": 1.08,
+            "Frontend Development": 0.95,
+            "Full Stack Development": 1.1,
+          };
+
+          const base = baseSalary[level];
+          const multiplier = categoryMultiplier[category] || 1.0;
+          avgSalary = Math.round(base * multiplier);
+        }
+
         const minSalary = Math.round(avgSalary * 0.75);
         const maxSalary = Math.round(avgSalary * 1.4);
 
@@ -339,10 +577,165 @@ cron.schedule("0 8 * * 0", async () => {
   }
 });
 
+// Daily check to ensure current week data exists - Every day at 9 AM
+cron.schedule("0 9 * * *", async () => {
+  console.log("\n⏰ [CRON] Running daily salary trends check...");
+
+  try {
+    const SalaryHistory = (await import("../models/SalaryHistory.model.js"))
+      .default;
+
+    const getWeekNumber = (date) => {
+      const d = new Date(
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+      );
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+    };
+
+    const currentWeek = getWeekNumber(new Date());
+    const currentYear = new Date().getFullYear();
+
+    // Check if current week has any data
+    const existingData = await SalaryHistory.countDocuments({
+      weekNumber: currentWeek,
+      year: currentYear,
+    });
+
+    if (existingData === 0) {
+      console.log(
+        `📊 Current week (Week ${currentWeek}, ${currentYear}) data missing. Generating...`
+      );
+
+      const categories = [
+        "Web Development",
+        "Mobile Development",
+        "DevOps",
+        "Data Science",
+        "Machine Learning",
+        "Cloud Computing",
+        "Cybersecurity",
+        "Backend Development",
+        "Frontend Development",
+        "Full Stack Development",
+      ];
+
+      const experienceLevels = [
+        "Entry",
+        "Junior",
+        "Mid",
+        "Senior",
+        "Lead",
+        "Principal",
+      ];
+
+      let totalRecordsCreated = 0;
+
+      for (const category of categories) {
+        for (const level of experienceLevels) {
+          // Get previous week's salary to continue the trend
+          const previousWeek = await SalaryHistory.findOne({
+            category: category,
+            experienceLevel: level,
+            weekNumber: currentWeek - 1,
+            year: currentYear,
+          }).sort({ recordDate: -1 });
+
+          let avgSalary;
+
+          if (previousWeek) {
+            // Continue trend from previous week
+            const growthFactor = 1.005; // 0.5% weekly growth
+            const weeklyVariation = 1 + (Math.random() - 0.5) * 0.08; // ±4%
+            const volatility =
+              Math.random() > 0.85 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+
+            avgSalary = Math.round(
+              previousWeek.salaryData.average *
+                growthFactor *
+                weeklyVariation *
+                volatility
+            );
+          } else {
+            // First time for this category/level - use base values
+            const baseSalary = {
+              Entry: 60000,
+              Junior: 75000,
+              Mid: 100000,
+              Senior: 135000,
+              Lead: 165000,
+              Principal: 190000,
+            };
+
+            const categoryMultiplier = {
+              "Web Development": 1.0,
+              "Mobile Development": 1.05,
+              DevOps: 1.15,
+              "Data Science": 1.25,
+              "Machine Learning": 1.3,
+              "Cloud Computing": 1.2,
+              Cybersecurity: 1.18,
+              "Backend Development": 1.08,
+              "Frontend Development": 0.95,
+              "Full Stack Development": 1.1,
+            };
+
+            const base = baseSalary[level];
+            const multiplier = categoryMultiplier[category] || 1.0;
+            avgSalary = Math.round(base * multiplier);
+          }
+
+          const minSalary = Math.round(avgSalary * 0.75);
+          const maxSalary = Math.round(avgSalary * 1.4);
+
+          await SalaryHistory.create({
+            jobTitle: `${category} - ${level}`,
+            category: category,
+            experienceLevel: level,
+            salaryData: {
+              min: minSalary,
+              max: maxSalary,
+              average: avgSalary,
+              currency: "USD",
+            },
+            recordDate: new Date(),
+            weekNumber: currentWeek,
+            year: currentYear,
+            dataPoints: 1,
+          });
+
+          totalRecordsCreated++;
+        }
+      }
+
+      console.log(
+        `✅ Created ${totalRecordsCreated} salary records for Week ${currentWeek}, ${currentYear}`
+      );
+
+      // Send notification
+      await createNotificationForAllUsers({
+        type: "info",
+        title: "Salary Trends Updated",
+        message: `Week ${currentWeek}, ${currentYear} salary data is now available`,
+        link: "/job-market",
+      });
+    } else {
+      console.log(
+        `✅ Week ${currentWeek}, ${currentYear} already has ${existingData} salary records`
+      );
+    }
+  } catch (error) {
+    console.error("❌ Error checking salary trends:", error.message);
+  }
+});
+
 console.log("✅ Local scheduler initialized");
-console.log("📰 News will be fetched daily at 6:00 AM");
-console.log("💼 REAL Jobs will be fetched daily at 7:00 AM");
-console.log("📊 Salary Trends will update every Sunday at 8:00 AM");
+console.log("📰 News: Fetched daily at 6:00 AM (deleted after 7 days)");
+console.log("💼 Jobs: Fetched daily at 7:00 AM (deleted after 15 days)");
+console.log("📊 Salary Trends: Updated every Sunday at 8:00 AM");
+console.log("📊 Daily check: Verifies current week data at 9:00 AM");
 console.log("💡 To test immediately:");
 console.log("   - News: npm run fetch-news-now");
 console.log("   - Jobs: npm run fetch-real-jobs");

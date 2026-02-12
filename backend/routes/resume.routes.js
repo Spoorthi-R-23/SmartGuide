@@ -9,6 +9,7 @@ import {
   getCoverLetters,
   createCoverLetter,
   generateCoverLetter,
+  exportResume,
 } from "../controllers/resume.controller.js";
 import { protect } from "../middleware/auth.js";
 
@@ -17,6 +18,7 @@ const router = express.Router();
 // Resume routes
 router.get("/", protect, getResumes);
 router.get("/:id", protect, getResumeById);
+router.get("/:id/export", protect, exportResume);
 router.post("/", protect, createResume);
 router.put("/:id", protect, updateResume);
 router.delete("/:id", protect, deleteResume);

@@ -101,26 +101,26 @@ export async function fetchArbeitnowJobs(query = "developer", limit = 10) {
 }
 
 /**
- * Check if a job was posted today (within last 24 hours)
+ * Check if a job was posted within last 15 days
  */
-function isPostedToday(publishedAt) {
+function isPostedRecently(publishedAt) {
   const jobDate = new Date(publishedAt);
   const now = new Date();
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const fifteenDaysAgo = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
 
-  return jobDate >= yesterday && jobDate <= now;
+  return jobDate >= fifteenDaysAgo && jobDate <= now;
 }
 
 /**
  * Fetch jobs from multiple free sources and combine results
- * Filters to only return jobs posted TODAY (within last 24 hours)
+ * Filters to only return jobs posted in the LAST 15 DAYS
  */
 export async function fetchRealJobs(
   queries = ["developer", "engineer", "programmer"],
   limit = 20
 ) {
   console.log(
-    `🔍 Fetching REAL job postings from multiple free APIs (TODAY ONLY)...`
+    `🔍 Fetching REAL job postings from multiple free APIs (LAST 15 DAYS)...`
   );
 
   const allJobs = [];
@@ -149,28 +149,28 @@ export async function fetchRealJobs(
 
     console.log(`✅ Total unique jobs fetched: ${uniqueJobs.length}`);
 
-    // Filter to only include jobs posted TODAY (within last 24 hours)
-    const todayJobs = uniqueJobs.filter((job) => {
-      const isToday = isPostedToday(job.publishedAt);
-      if (!isToday) {
+    // Filter to only include jobs posted in the LAST 7 DAYS
+    const recentJobs = uniqueJobs.filter((job) => {
+      const isRecent = isPostedRecently(job.publishedAt);
+      if (!isRecent) {
         console.log(
           `⏭️  Skipping old job: "${
             job.title
           }" (posted ${job.publishedAt.toDateString()})`
         );
       }
-      return isToday;
+      return isRecent;
     });
 
     console.log(
-      `📅 Jobs posted TODAY: ${todayJobs.length} out of ${uniqueJobs.length}`
+      `📅 Jobs from last 15 days: ${recentJobs.length} out of ${uniqueJobs.length}`
     );
 
-    return todayJobs.slice(0, limit);
+    return recentJobs.slice(0, limit);
   } catch (error) {
     console.error(`❌ Error fetching real jobs:`, error.message);
     return allJobs
-      .filter((job) => isPostedToday(job.publishedAt))
+      .filter((job) => isPostedRecently(job.publishedAt))
       .slice(0, limit);
   }
 }

@@ -26,13 +26,29 @@ const JobMarketPage = () => {
   const [category, setCategory] = useState('');
   const [experienceLevel, setExperienceLevel] = useState('');
   const [marketTrends, setMarketTrends] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState('Full Stack');
+  const [selectedCategory, setSelectedCategory] = useState('Full Stack Development');
   const [trendPeriod, setTrendPeriod] = useState(12);
   const [activeTab, setActiveTab] = useState('jobs');
   const [categoryTrendData, setCategoryTrendData] = useState([]);
   const [roleSalaryData, setRoleSalaryData] = useState([]);
 
-  const categories = ['All', 'Frontend', 'Backend', 'Full Stack', 'Mobile Development', 'DevOps', 'Data Science', 'AI/ML', 'Cybersecurity'];
+  // Salary Trends categories (from SalaryHistory)
+  const salaryTrendsCategories = [
+    'Web Development',
+    'Mobile Development', 
+    'DevOps',
+    'Data Science',
+    'Machine Learning',
+    'Cloud Computing',
+    'Cybersecurity',
+    'Backend Development',
+    'Frontend Development',
+    'Full Stack Development'
+  ];
+  
+  // Job listing categories (from JobSalary)
+  const jobListingCategories = ['All', 'Frontend', 'Backend', 'Full Stack', 'Mobile Development', 'DevOps', 'Data Science', 'AI/ML', 'Cybersecurity', 'Cloud Computing'];
+  
   const levels = ['All', 'Entry Level', 'Mid Level', 'Senior', 'Lead', 'Principal'];
 
   useEffect(() => {
@@ -113,7 +129,23 @@ const JobMarketPage = () => {
   const fetchRoleSalaries = async () => {
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-      const params = { category: selectedCategory };
+      
+      // Map SalaryHistory categories to JobSalary categories
+      const categoryMap = {
+        'Frontend Development': 'Frontend',
+        'Backend Development': 'Backend',
+        'Full Stack Development': 'Full Stack',
+        'Machine Learning': 'AI/ML',
+        'Web Development': 'Full Stack',
+        'Mobile Development': 'Mobile Development',
+        'DevOps': 'DevOps',
+        'Data Science': 'Data Science',
+        'Cybersecurity': 'Cybersecurity',
+        'Cloud Computing': 'Cloud Computing'
+      };
+      
+      const mappedCategory = categoryMap[selectedCategory] || selectedCategory;
+      const params = { category: mappedCategory };
       const response = await axios.get(`${API_URL}/jobs`, { params });
       
       // Group by job title and calculate average across experience levels
@@ -256,7 +288,7 @@ const JobMarketPage = () => {
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
-                  {categories.map((cat) => (
+                  {jobListingCategories.map((cat) => (
                     <option key={cat} value={cat === 'All' ? '' : cat}>
                       {cat}
                     </option>
@@ -386,7 +418,7 @@ const JobMarketPage = () => {
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
-                  {categories.filter(cat => cat !== 'All').map((cat) => (
+                  {salaryTrendsCategories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>

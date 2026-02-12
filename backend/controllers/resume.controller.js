@@ -58,19 +58,26 @@ export const getResumeById = async (req, res) => {
 // @access  Private
 export const createResume = async (req, res) => {
   try {
+    console.log("📝 Creating resume for user:", req.user.id);
+    console.log("📄 Resume data received:", JSON.stringify(req.body, null, 2));
+
     const resume = await Resume.create({
       ...req.body,
       user: req.user.id,
     });
+
+    console.log("✅ Resume created successfully:", resume._id);
 
     res.status(201).json({
       success: true,
       data: resume,
     });
   } catch (error) {
+    console.error("❌ Error creating resume:", error);
     res.status(500).json({
       success: false,
       message: error.message,
+      error: error.errors || error,
     });
   }
 };
@@ -276,6 +283,41 @@ Create a compelling cover letter that highlights relevant experience and skills.
       success: true,
       data: coverLetter,
     });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Export resume as JSON (for download)
+// @route   GET /api/resume/:id/export
+// @access  Private
+export const exportResume = async (req, res) => {
+  try {
+    const resume = await Resume.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    }).lean();
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message: "Resume not found",
+      });
+    }
+
+    // Set headers for file download
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="resume-${
+        resume.personalInfo?.fullName?.replace(/\s+/g, "-") || "unnamed"
+      }-${Date.now()}.json"`
+    );
+
+    res.status(200).json(resume);
   } catch (error) {
     res.status(500).json({
       success: false,

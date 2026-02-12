@@ -34,7 +34,7 @@ const DashboardPage = () => {
         newsCount: newsRes.data.total || 0,
         jobsCount: jobsRes.data.data?.length || 0,
         notesCount: notesRes.data.data?.length || 0,
-        chatsCount: chatsRes.data.data?.length || 0
+        chatsCount: chatsRes.data.total || 0
       });
 
       setRecentNews(newsRes.data.data || []);

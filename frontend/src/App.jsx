@@ -13,6 +13,7 @@ import QuizHistoryPage from './pages/QuizHistoryPage'
 import QuizTakePage from './pages/QuizTakePage'
 import ResumePage from './pages/ResumePage'
 import ResumeBuilderPage from './pages/ResumeBuilderPage'
+import ResumeViewPage from './pages/ResumeViewPage'
 import NotesPage from './pages/NotesPage'
 import ChatPage from './pages/ChatPage'
 import ProfilePage from './pages/ProfilePage'
@@ -53,6 +54,7 @@ function App() {
         <Route path="quiz/:id" element={<QuizTakePage />} />
         <Route path="resume" element={<ResumePage />} />
         <Route path="resume/builder/:id?" element={<ResumeBuilderPage />} />
+        <Route path="resume/view/:id" element={<ResumeViewPage />} />
         <Route path="notes" element={<NotesPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="company-insights" element={<CompanyInsightsPage />} />

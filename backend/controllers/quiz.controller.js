@@ -1,14 +1,380 @@
 import { Quiz, QuizAttempt } from "../models/Quiz.model.js";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import axios from "axios";
 
-// Helper function to get Gemini AI instance at runtime
-function getGeminiAI() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
-  return new GoogleGenerativeAI(apiKey);
-}
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1";
+
+// Fallback questions when AI is unavailable
+const generateFallbackQuestions = (techStack, difficulty, count) => {
+  const questionBank = {
+    React: {
+      Beginner: [
+        {
+          question: "What is React?",
+          options: ["A JavaScript library for building UIs", "A database", "A CSS framework", "A backend framework"],
+          correctAnswer: 0,
+          explanation: "React is a JavaScript library developed by Facebook for building user interfaces, particularly single-page applications.",
+          points: 1
+        },
+        {
+          question: "What is JSX?",
+          options: ["JavaScript XML", "Java Syntax Extension", "JSON Extension", "JavaScript Express"],
+          correctAnswer: 0,
+          explanation: "JSX stands for JavaScript XML. It allows us to write HTML-like code in JavaScript.",
+          points: 1
+        },
+        {
+          question: "Which hook is used to manage state in functional components?",
+          options: ["useState", "useEffect", "useContext", "useReducer"],
+          correctAnswer: 0,
+          explanation: "useState is the primary hook for adding state to functional components.",
+          points: 1
+        },
+        {
+          question: "What is a component in React?",
+          options: ["Reusable piece of UI", "A database table", "A CSS class", "A JavaScript function only"],
+          correctAnswer: 0,
+          explanation: "Components are independent, reusable pieces of code that return React elements to be rendered.",
+          points: 1
+        },
+        {
+          question: "How do you pass data to a child component?",
+          options: ["Using props", "Using state", "Using context", "Using refs"],
+          correctAnswer: 0,
+          explanation: "Props (properties) are used to pass data from parent to child components.",
+          points: 1
+        }
+      ],
+      Intermediate: [
+        {
+          question: "What is the purpose of useEffect hook?",
+          options: ["Handle side effects", "Manage state", "Create refs", "Handle errors"],
+          correctAnswer: 0,
+          explanation: "useEffect is used for side effects like data fetching, subscriptions, or DOM manipulation.",
+          points: 1
+        },
+        {
+          question: "What is React Context API used for?",
+          options: ["Global state management", "Routing", "Styling", "Testing"],
+          correctAnswer: 0,
+          explanation: "Context API provides a way to pass data through the component tree without passing props manually at every level.",
+          points: 1
+        },
+        {
+          question: "What is the Virtual DOM?",
+          options: ["In-memory representation of real DOM", "A browser API", "A CSS property", "A database"],
+          correctAnswer: 0,
+          explanation: "Virtual DOM is a lightweight copy of the actual DOM that React uses for efficient updates.",
+          points: 1
+        },
+        {
+          question: "What is prop drilling?",
+          options: ["Passing props through multiple levels", "Creating new props", "Deleting props", "Validating props"],
+          correctAnswer: 0,
+          explanation: "Prop drilling refers to passing props through intermediate components that don't need them.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of React.memo()?",
+          options: ["Optimize performance by memoizing components", "Create memos", "Handle memory", "Store data"],
+          correctAnswer: 0,
+          explanation: "React.memo() prevents unnecessary re-renders by memoizing the component output.",
+          points: 1
+        }
+      ],
+      Advanced: [
+        {
+          question: "What is React Fiber?",
+          options: ["React's reconciliation algorithm", "A UI library", "A state manager", "A router"],
+          correctAnswer: 0,
+          explanation: "Fiber is React's new reconciliation algorithm that enables incremental rendering.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of useCallback?",
+          options: ["Memoize functions", "Handle callbacks", "Create events", "Manage state"],
+          correctAnswer: 0,
+          explanation: "useCallback returns a memoized version of a callback function to optimize performance.",
+          points: 1
+        },
+        {
+          question: "What is code splitting in React?",
+          options: ["Dividing code into smaller bundles", "Splitting components", "Breaking CSS", "Dividing state"],
+          correctAnswer: 0,
+          explanation: "Code splitting allows you to split your code into smaller bundles which can be loaded on demand.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of useReducer?",
+          options: ["Complex state management", "Reduce arrays", "Minimize code", "Handle errors"],
+          correctAnswer: 0,
+          explanation: "useReducer is used for managing complex state logic with multiple sub-values.",
+          points: 1
+        },
+        {
+          question: "What is Server-Side Rendering (SSR) in React?",
+          options: ["Rendering on server before client", "Rendering on client only", "Database rendering", "Style rendering"],
+          correctAnswer: 0,
+          explanation: "SSR renders React components on the server and sends HTML to the client for better SEO and performance.",
+          points: 1
+        }
+      ]
+    },
+    JavaScript: {
+      Beginner: [
+        {
+          question: "What is JavaScript?",
+          options: ["A programming language", "A markup language", "A database", "An operating system"],
+          correctAnswer: 0,
+          explanation: "JavaScript is a high-level, interpreted programming language used for web development.",
+          points: 1
+        },
+        {
+          question: "Which keyword is used to declare a variable in ES6?",
+          options: ["let and const", "var only", "variable", "declare"],
+          correctAnswer: 0,
+          explanation: "ES6 introduced 'let' and 'const' for block-scoped variable declarations.",
+          points: 1
+        },
+        {
+          question: "What is the difference between == and ===?",
+          options: ["=== checks type and value, == only value", "They are the same", "=== is faster", "== checks type"],
+          correctAnswer: 0,
+          explanation: "=== (strict equality) checks both value and type, while == (loose equality) only checks value.",
+          points: 1
+        },
+        {
+          question: "What is a function in JavaScript?",
+          options: ["A reusable block of code", "A variable", "A loop", "An operator"],
+          correctAnswer: 0,
+          explanation: "A function is a block of code designed to perform a particular task and can be reused.",
+          points: 1
+        },
+        {
+          question: "What is an array?",
+          options: ["Collection of elements", "A single value", "A function", "A loop"],
+          correctAnswer: 0,
+          explanation: "An array is a data structure that stores multiple values in a single variable.",
+          points: 1
+        }
+      ],
+      Intermediate: [
+        {
+          question: "What is a closure in JavaScript?",
+          options: ["Function with access to outer scope", "A loop", "An object", "A class"],
+          correctAnswer: 0,
+          explanation: "A closure is a function that has access to variables in its outer (enclosing) scope.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of 'this' keyword?",
+          options: ["Refers to the current object", "Creates a variable", "Loops through arrays", "Declares a function"],
+          correctAnswer: 0,
+          explanation: "'this' refers to the object that is executing the current function.",
+          points: 1
+        },
+        {
+          question: "What is a Promise?",
+          options: ["Object representing async operation", "A loop", "A variable type", "A function"],
+          correctAnswer: 0,
+          explanation: "A Promise is an object representing the eventual completion or failure of an asynchronous operation.",
+          points: 1
+        },
+        {
+          question: "What is async/await?",
+          options: ["Syntax for handling Promises", "A loop type", "A variable declaration", "An operator"],
+          correctAnswer: 0,
+          explanation: "async/await is syntactic sugar for working with Promises, making asynchronous code look synchronous.",
+          points: 1
+        },
+        {
+          question: "What is event delegation?",
+          options: ["Handling events at parent level", "Creating events", "Preventing events", "Deleting events"],
+          correctAnswer: 0,
+          explanation: "Event delegation allows handling events at a parent element rather than individual children.",
+          points: 1
+        }
+      ],
+      Advanced: [
+        {
+          question: "What is the event loop?",
+          options: ["Mechanism for handling async operations", "A type of loop", "An event handler", "A callback"],
+          correctAnswer: 0,
+          explanation: "The event loop is JavaScript's mechanism for handling asynchronous operations and callbacks.",
+          points: 1
+        },
+        {
+          question: "What is prototypal inheritance?",
+          options: ["Objects inherit from other objects", "Classes inherit from classes", "Functions inherit from functions", "Variables inherit from variables"],
+          correctAnswer: 0,
+          explanation: "In JavaScript, objects can inherit properties and methods from other objects through the prototype chain.",
+          points: 1
+        },
+        {
+          question: "What is a generator function?",
+          options: ["Function that can pause and resume", "Function that creates objects", "Function that loops", "Function that generates random numbers"],
+          correctAnswer: 0,
+          explanation: "Generator functions can pause execution and resume later, returning multiple values over time.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of WeakMap?",
+          options: ["Store key-value pairs with weak references", "Create weak objects", "Store strings", "Handle errors"],
+          correctAnswer: 0,
+          explanation: "WeakMap allows garbage collection of keys, preventing memory leaks.",
+          points: 1
+        },
+        {
+          question: "What is tail call optimization?",
+          options: ["Optimizing recursive calls", "Optimizing loops", "Optimizing arrays", "Optimizing strings"],
+          correctAnswer: 0,
+          explanation: "Tail call optimization reuses stack frames for recursive calls in tail position.",
+          points: 1
+        }
+      ]
+    },
+    Python: {
+      Beginner: [
+        {
+          question: "What is Python?",
+          options: ["High-level programming language", "A database", "A web browser", "An operating system"],
+          correctAnswer: 0,
+          explanation: "Python is a high-level, interpreted programming language known for its simplicity and readability.",
+          points: 1
+        },
+        {
+          question: "How do you print something in Python?",
+          options: ["print()", "console.log()", "echo", "write()"],
+          correctAnswer: 0,
+          explanation: "The print() function is used to output text or variables in Python.",
+          points: 1
+        },
+        {
+          question: "What is a list in Python?",
+          options: ["Ordered collection of items", "A function", "A loop", "A variable type"],
+          correctAnswer: 0,
+          explanation: "A list is an ordered, mutable collection that can store items of different types.",
+          points: 1
+        },
+        {
+          question: "What is indentation used for in Python?",
+          options: ["Define code blocks", "Make code pretty", "Create variables", "End statements"],
+          correctAnswer: 0,
+          explanation: "Python uses indentation to define code blocks instead of braces or keywords.",
+          points: 1
+        },
+        {
+          question: "What is a dictionary in Python?",
+          options: ["Key-value pairs collection", "An array", "A string", "A number"],
+          correctAnswer: 0,
+          explanation: "A dictionary is an unordered collection of key-value pairs.",
+          points: 1
+        }
+      ],
+      Intermediate: [
+        {
+          question: "What is a decorator in Python?",
+          options: ["Function that modifies another function", "A variable", "A loop", "A class"],
+          correctAnswer: 0,
+          explanation: "Decorators are a way to modify or enhance functions without changing their code.",
+          points: 1
+        },
+        {
+          question: "What is list comprehension?",
+          options: ["Concise way to create lists", "A loop", "A function", "A class"],
+          correctAnswer: 0,
+          explanation: "List comprehension provides a compact syntax for creating lists from existing iterables.",
+          points: 1
+        },
+        {
+          question: "What is the difference between list and tuple?",
+          options: ["Lists are mutable, tuples are immutable", "They are the same", "Tuples are faster", "Lists are immutable"],
+          correctAnswer: 0,
+          explanation: "Lists can be modified after creation, while tuples cannot be changed once created.",
+          points: 1
+        },
+        {
+          question: "What is *args and **kwargs?",
+          options: ["Variable-length arguments", "Variable names", "Function names", "Loop syntax"],
+          correctAnswer: 0,
+          explanation: "*args allows passing variable number of positional arguments, **kwargs for keyword arguments.",
+          points: 1
+        },
+        {
+          question: "What is a lambda function?",
+          options: ["Anonymous function", "A class", "A module", "A variable"],
+          correctAnswer: 0,
+          explanation: "Lambda functions are small anonymous functions defined with the lambda keyword.",
+          points: 1
+        }
+      ],
+      Advanced: [
+        {
+          question: "What is the GIL in Python?",
+          options: ["Global Interpreter Lock", "General Input Library", "Global Import List", "General Interface Layer"],
+          correctAnswer: 0,
+          explanation: "The GIL is a mutex that protects access to Python objects, preventing multiple threads from executing Python bytecodes simultaneously.",
+          points: 1
+        },
+        {
+          question: "What is a metaclass?",
+          options: ["Class of a class", "A super class", "A module", "A function"],
+          correctAnswer: 0,
+          explanation: "A metaclass is a class whose instances are classes, used to control class creation.",
+          points: 1
+        },
+        {
+          question: "What is the purpose of __init__ and __new__?",
+          options: ["__new__ creates instance, __init__ initializes it", "They do the same thing", "__init__ creates, __new__ initializes", "They are decorators"],
+          correctAnswer: 0,
+          explanation: "__new__ is called to create a new instance, __init__ is called to initialize it.",
+          points: 1
+        },
+        {
+          question: "What is a generator?",
+          options: ["Function that yields values lazily", "A class", "A module", "A decorator"],
+          correctAnswer: 0,
+          explanation: "Generators are functions that can pause and resume, yielding values one at a time.",
+          points: 1
+        },
+        {
+          question: "What is asyncio used for?",
+          options: ["Asynchronous I/O operations", "Synchronous operations", "File handling", "String operations"],
+          correctAnswer: 0,
+          explanation: "asyncio is a library for writing concurrent code using async/await syntax.",
+          points: 1
+        }
+      ]
+    }
+  };
+
+  // Default fallback if tech stack not found
+  const defaultQuestions = [
+    {
+      question: `What is ${techStack} primarily used for?`,
+      options: ["Software development", "Hardware design", "Database management", "Network configuration"],
+      correctAnswer: 0,
+      explanation: `${techStack} is a popular technology in software development.`,
+      points: 1
+    },
+    {
+      question: `Which of the following is a key concept in ${techStack}?`,
+      options: ["Best practices and patterns", "Physical components", "Network cables", "Power supplies"],
+      correctAnswer: 0,
+      explanation: `Understanding best practices is crucial when working with ${techStack}.`,
+      points: 1
+    },
+    {
+      question: `What skill level is recommended to start learning ${techStack}?`,
+      options: ["Beginner to Intermediate", "Expert only", "No programming knowledge needed", "Hardware engineer"],
+      correctAnswer: 0,
+      explanation: `${techStack} can be learned by developers with basic to intermediate programming skills.`,
+      points: 1
+    }
+  ];
+
+  const questions = questionBank[techStack]?.[difficulty] || defaultQuestions;
+  return questions.slice(0, Math.min(count, questions.length));
+};
 
 // @desc    Get user's quiz history with attempts
 // @route   GET /api/quiz/history
@@ -74,9 +440,15 @@ export const startQuiz = async (req, res) => {
       });
     }
 
-    // Generate questions using AI
-    const genAI = getGeminiAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    console.log(
+      `📝 Generating quiz: ${techStack} - ${difficulty} - ${numberOfQuestions} questions`
+    );
+
+    // Get API key
+    const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+    if (!GEMINI_API_KEY) {
+      throw new Error("GEMINI_API_KEY is not configured");
+    }
 
     const prompt = `Generate ${numberOfQuestions} multiple-choice quiz questions about ${techStack} at ${difficulty} level.
 
@@ -111,9 +483,107 @@ Make sure the questions are:
 
 Return ONLY the JSON array, no additional text.`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
+    // Call Gemini API using REST endpoint (using gemini-2.5-flash which is stable)
+    console.log(`🤖 Calling Gemini API with model: gemini-2.5-flash...`);
+
+    let response;
+    let retries = 3;
+    let lastError;
+
+    // Retry logic for overloaded API
+    for (let i = 0; i < retries; i++) {
+      try {
+        response = await axios.post(
+          `${GEMINI_API_BASE}/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+          {
+            contents: [
+              {
+                parts: [
+                  {
+                    text: prompt,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.7,
+              topK: 40,
+              topP: 0.95,
+            },
+          },
+          {
+            timeout: 30000, // 30 second timeout
+          }
+        );
+        console.log(`✅ Gemini API response received`);
+        break; // Success, exit retry loop
+      } catch (error) {
+        lastError = error;
+        console.error(
+          `❌ Attempt ${i + 1} failed:`,
+          error.response?.data || error.message
+        );
+
+        if (
+          error.response?.status === 503 ||
+          error.response?.data?.error?.status === "UNAVAILABLE"
+        ) {
+          if (i < retries - 1) {
+            const waitTime = (i + 1) * 2000; // 2s, 4s, 6s
+            console.log(`⏳ Waiting ${waitTime}ms before retry...`);
+            await new Promise((resolve) => setTimeout(resolve, waitTime));
+          }
+        } else {
+          // For other errors, don't retry
+          break;
+        }
+      }
+    }
+
+    if (!response) {
+      console.error("Failed to get response from Gemini API after retries");
+      console.log("🔄 Falling back to pre-generated questions...");
+      
+      // Fallback to pre-generated questions
+      const fallbackQuestions = generateFallbackQuestions(techStack, difficulty, numberOfQuestions);
+      
+      if (fallbackQuestions && fallbackQuestions.length > 0) {
+        // Create quiz with fallback questions
+        const quiz = await Quiz.create({
+          title: `${techStack} ${difficulty} Quiz`,
+          description: `A ${difficulty.toLowerCase()} level quiz on ${techStack}`,
+          techStack,
+          difficulty,
+          questions: fallbackQuestions,
+          duration: numberOfQuestions * 2,
+          passingScore: 70,
+          createdBy: req.user.id,
+          isActive: true,
+        });
+
+        const quizData = quiz.toObject();
+        quizData.questions = quizData.questions.map((q) => ({
+          question: q.question,
+          options: q.options,
+          points: q.points,
+        }));
+
+        return res.status(201).json({
+          success: true,
+          data: quizData,
+          message: "Quiz generated using fallback questions (AI service unavailable)",
+        });
+      }
+      
+      return res.status(503).json({
+        success: false,
+        message:
+          "The AI service is currently overloaded. Please try again in a few moments.",
+        error: lastError?.response?.data || lastError?.message,
+      });
+    }
+
+    const text = response.data.candidates[0].content.parts[0].text;
 
     // Parse the JSON response
     let questions;
@@ -165,6 +635,7 @@ Return ONLY the JSON array, no additional text.`;
     });
   } catch (error) {
     console.error("Error starting quiz:", error);
+    console.error("Error details:", error.response?.data || error.message);
 
     // Provide specific error messages
     let errorMessage = "Failed to start quiz";
@@ -177,6 +648,8 @@ Return ONLY the JSON array, no additional text.`;
       errorMessage = "AI service quota exceeded. Please try again later.";
     } else if (error.message.includes("model")) {
       errorMessage = "AI model error. Please try again.";
+    } else if (error.response?.data) {
+      errorMessage = `API Error: ${JSON.stringify(error.response.data)}`;
     } else if (error.message) {
       errorMessage = error.message;
     }
